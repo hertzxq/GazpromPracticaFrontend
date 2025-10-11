@@ -37,7 +37,22 @@ const TokenInfo: React.FC = () => {
   }
 
   const payload = decodeToken(token);
-  const isExpired = payload ? payload.exp < Date.now() / 1000 : true;
+
+  const isValidUnixSeconds = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+  // Поддерживаем как стандартное JWT поле `exp`, так и альтернативное `expire`
+  const expSeconds = (payload?.exp ?? (payload as any)?.expire) as unknown;
+  const iatSeconds = payload?.iat as unknown;
+
+  const expDate = isValidUnixSeconds(expSeconds) ? new Date((expSeconds as number) * 1000) : null;
+  const iatDate = isValidUnixSeconds(iatSeconds) ? new Date((iatSeconds as number) * 1000) : null;
+
+  const isExpired: boolean | null = expDate ? ((expSeconds as number) < Date.now() / 1000) : null;
+  const statusClass = isExpired === true
+    ? 'bg-red-100 text-red-800'
+    : isExpired === false
+      ? 'bg-green-100 text-green-800'
+      : 'bg-gray-100 text-gray-800';
 
   return (
     <div className="bg-white border border-gray-200 rounded-lg p-4 space-y-4">
@@ -62,10 +77,8 @@ const TokenInfo: React.FC = () => {
       <div className="space-y-2">
         <div className="flex items-center space-x-2">
           <span className="text-sm font-medium text-gray-600">Статус:</span>
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-            isExpired ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
-          }`}>
-            {isExpired ? 'Истек' : 'Действителен'}
+          <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusClass}`}>
+            {isExpired === true ? 'Истек' : isExpired === false ? 'Действителен' : 'Неизвестно'}
           </span>
         </div>
 
@@ -79,14 +92,14 @@ const TokenInfo: React.FC = () => {
             <div className="flex items-center space-x-2">
               <span className="text-sm font-medium text-gray-600">Истекает:</span>
               <span className="text-sm text-gray-900">
-                {new Date(payload.exp * 1000).toLocaleString('ru-RU')}
+                {expDate ? expDate.toLocaleString('ru-RU') : 'Не указано'}
               </span>
             </div>
 
             <div className="flex items-center space-x-2">
               <span className="text-sm font-medium text-gray-600">Выдан:</span>
               <span className="text-sm text-gray-900">
-                {new Date(payload.iat * 1000).toLocaleString('ru-RU')}
+                {iatDate ? iatDate.toLocaleString('ru-RU') : 'Не указано'}
               </span>
             </div>
           </>

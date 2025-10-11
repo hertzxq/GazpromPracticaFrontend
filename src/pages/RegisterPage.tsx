@@ -19,7 +19,6 @@ const RegisterPage: React.FC = () => {
   const { register, error, setError } = useAuth();
   const navigate = useNavigate();
 
-  // Очищаем ошибки при загрузке страницы
   useEffect(() => {
     if (setError) {
       setError(null);
@@ -37,7 +36,6 @@ const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Проверяем совпадение паролей
     if (formData.password !== formData.confirmPassword) {
       alert('Пароли не совпадают');
       return;
@@ -47,9 +45,8 @@ const RegisterPage: React.FC = () => {
     
     try {
       await register(formData);
-      navigate('/'); // Перенаправляем на главную страницу после успешной регистрации
+      navigate('/');
     } catch (err) {
-      // Ошибка уже обработана в хуке useAuth
       console.error('Ошибка регистрации:', err);
     } finally {
       setIsSubmitting(false);

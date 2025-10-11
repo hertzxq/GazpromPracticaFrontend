@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   FileText, 
@@ -6,52 +6,73 @@ import {
   BarChart3,
   Users,
   Package,
-  AlertTriangle,
   CheckCircle,
-  Clock,
-  Filter
+  Clock
 } from 'lucide-react';
+import { apiClient } from '../utils/api';
+import { downloadCsvUtf16 } from '../utils/csv';
 
 const ReportsPage: React.FC = () => {
   const [selectedReport, setSelectedReport] = useState('overview');
-  const [dateRange, setDateRange] = useState('month');
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-  const [selectedDepartment, setSelectedDepartment] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [recentHistory, setRecentHistory] = useState<any[]>([]);
+  const [dashboardStats, setDashboardStats] = useState({
+    totalItems: 0,
+    availableItems: 0,
+    totalUsers: 0,
+    totalIssuance: 0
+  });
+  const [loading, setLoading] = useState(true);
 
   const reportTypes = [
     { id: 'overview', name: 'Общий обзор', icon: BarChart3, color: 'blue' },
     { id: 'issuance', name: 'Выдача СИЗ', icon: Package, color: 'green' },
-    { id: 'expiry', name: 'Истечение сроков', icon: AlertTriangle, color: 'orange' },
     { id: 'employees', name: 'По сотрудникам', icon: Users, color: 'purple' },
-    { id: 'inventory', name: 'Остатки', icon: FileText, color: 'indigo' }
+    { id: 'inventory', name: 'Каталог СИЗ', icon: FileText, color: 'indigo' }
   ];
 
-  const dateRanges = [
-    { id: 'week', name: 'Неделя' },
-    { id: 'month', name: 'Месяц' },
-    { id: 'quarter', name: 'Квартал' },
-    { id: 'year', name: 'Год' }
-  ];
+  const loadDashboardStats = async () => {
+    try {
+      setLoading(true);
+      console.log('📊 Загружаем данные для отчетов...');
+      
+      const [totalItems, availableItems, totalUsers, totalIssuance] = await Promise.all([
+        apiClient.getDashboardCatalogData().catch(err => {
+          console.error('Ошибка загрузки totalItems:', err);
+          return 0;
+        }),
+        apiClient.getDashboardCatalogStatusData().catch(err => {
+          console.error('Ошибка загрузки availableItems:', err);
+          return 0;
+        }),
+        apiClient.getDashboardUsersData().catch(err => {
+          console.error('Ошибка загрузки totalUsers:', err);
+          return 0;
+        }),
+        apiClient.getDashboardIssuanceData().catch(err => {
+          console.error('Ошибка загрузки totalIssuance:', err);
+          return 0;
+        })
+      ]);
 
-  const departments = [
-    { id: 'all', name: 'Все отделы' },
-    { id: 'production', name: 'Производство' },
-    { id: 'warehouse', name: 'Склад' },
-    { id: 'office', name: 'Офис' },
-    { id: 'maintenance', name: 'Обслуживание' }
-  ];
+      setDashboardStats({
+        totalItems: totalItems || 0,
+        availableItems: availableItems || 0,
+        totalUsers: totalUsers || 0,
+        totalIssuance: totalIssuance || 0
+      });
 
-  const statuses = [
-    { id: 'all', name: 'Все статусы' },
-    { id: 'active', name: 'Активен' },
-    { id: 'inactive', name: 'Неактивен' }
-  ];
+      console.log('✅ Данные для отчетов загружены:', { totalItems, availableItems, totalUsers, totalIssuance });
+    } catch (err) {
+      console.error('❌ Ошибка загрузки данных для отчетов:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const overviewStats = [
     {
       title: 'Всего СИЗ',
-      value: '1,247',
+      value: (dashboardStats.totalItems || 0).toLocaleString(),
       change: '+12%',
       changeType: 'positive',
       icon: Package,
@@ -59,23 +80,15 @@ const ReportsPage: React.FC = () => {
     },
     {
       title: 'Выдано за период',
-      value: '156',
+      value: (dashboardStats.totalIssuance || 0).toLocaleString(),
       change: '+8%',
       changeType: 'positive',
       icon: CheckCircle,
       color: 'green'
     },
     {
-      title: 'Истекает скоро',
-      value: '23',
-      change: '-3%',
-      changeType: 'negative',
-      icon: AlertTriangle,
-      color: 'orange'
-    },
-    {
       title: 'Активных сотрудников',
-      value: '89',
+      value: (dashboardStats.totalUsers || 0).toLocaleString(),
       change: '+5%',
       changeType: 'positive',
       icon: Users,
@@ -83,41 +96,76 @@ const ReportsPage: React.FC = () => {
     }
   ];
 
-  const recentIssuances = [
-    { employee: 'Иванов И.И.', item: 'Каска защитная', date: '2024-01-15', status: 'completed' },
-    { employee: 'Петров П.П.', item: 'Перчатки резиновые', date: '2024-01-14', status: 'completed' },
-    { employee: 'Сидорова М.М.', item: 'Очки защитные', date: '2024-01-13', status: 'pending' },
-    { employee: 'Козлов Д.Д.', item: 'Респиратор FFP2', date: '2024-01-12', status: 'completed' }
-  ];
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        await loadDashboardStats();
+        
+        const [sizData, history] = await Promise.all([
+          apiClient.getSizList(),
+          apiClient.getIssuanceHistory()
+        ]);
 
-  const expiringItems = [
-    { name: 'Каски защитные', count: 15, daysLeft: 7, category: 'Каски' },
-    { name: 'Перчатки резиновые', count: 8, daysLeft: 3, category: 'Перчатки' },
-    { name: 'Очки защитные', count: 12, daysLeft: 5, category: 'Очки' },
-    { name: 'Респираторы FFP2', count: 5, daysLeft: 2, category: 'Респираторы' }
-  ];
+        const userCache = new Map<number, string>();
+        const enriched = await Promise.all((history || []).slice(-10).reverse().map(async (record: any) => {
+          const sizItem = sizData.find(item => item.id === record.siz_id);
+          const uid = (record as any).user_id ?? record.employee_id;
+          let displayName = userCache.get(uid) || '';
+          if (!displayName) {
+            try {
+              const u = await apiClient.getCurrentIssuanceUser(uid);
+              displayName = u?.username || `Пользователь ${uid}`;
+              userCache.set(uid, displayName);
+            } catch {
+              displayName = `Пользователь ${uid}`;
+            }
+          }
+          return {
+            id: record.id,
+            employeeName: displayName,
+            sizName: sizItem?.name || `СИЗ ${record.siz_id}`,
+            quantity: record.quantity,
+            status: !!record.status,
+            date: new Date().toISOString().split('T')[0]
+          };
+        }));
 
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return <CheckCircle className="h-4 w-4 text-green-500" />;
-      case 'pending':
-        return <Clock className="h-4 w-4 text-yellow-500" />;
-      default:
-        return <Clock className="h-4 w-4 text-gray-500" />;
-    }
+        setRecentHistory(enriched);
+      } catch {
+        setRecentHistory([]);
+      }
+    };
+    loadData();
+  }, []);
+
+  
+
+  const getStatusIcon = (status: any) => {
+    if (status === true || status === 'completed') return <CheckCircle className="h-4 w-4 text-green-500" />;
+    if (status === false || status === 'pending') return <Clock className="h-4 w-4 text-yellow-500" />;
+    return <Clock className="h-4 w-4 text-gray-500" />;
   };
 
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'Выдано';
-      case 'pending':
-        return 'Ожидает';
-      default:
-        return 'Неизвестно';
-    }
+  const getStatusText = (status: any) => {
+    if (status === true || status === 'completed') return 'Выдано';
+    if (status === false || status === 'pending') return 'Ожидает';
+    return 'Неизвестно';
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="text-center"
+        >
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Загрузка данных отчетов...</p>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -160,107 +208,8 @@ const ReportsPage: React.FC = () => {
               </select>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Период
-              </label>
-              <select
-                value={dateRange}
-                onChange={(e) => setDateRange(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200"
-              >
-                {dateRanges.map(range => (
-                  <option key={range.id} value={range.id}>
-                    {range.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-end space-x-2">
-              <button 
-                onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-                className={`px-4 py-2 text-sm border rounded-lg transition-colors duration-200 flex items-center ${
-                  showAdvancedFilters 
-                    ? 'border-blue-500 bg-blue-50 text-blue-700' 
-                    : 'border-gray-300 hover:bg-gray-50 text-gray-700'
-                }`}
-              >
-                <Filter className="h-4 w-4 mr-1" />
-                {showAdvancedFilters ? 'Скрыть' : 'Фильтры'}
-              </button>
-              <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200 flex items-center text-sm"
-              >
-                <Download className="h-4 w-4 mr-1" />
-                Экспорт
-              </motion.button>
-            </div>
+            <div className="flex items-end space-x-2" />
           </div>
-          {showAdvancedFilters && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
-              className="mt-4 pt-4 border-t border-gray-200"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Отдел
-                  </label>
-                  <select
-                    value={selectedDepartment}
-                    onChange={(e) => setSelectedDepartment(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200"
-                  >
-                    {departments.map(dept => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Статус
-                  </label>
-                  <select
-                    value={selectedStatus}
-                    onChange={(e) => setSelectedStatus(e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200"
-                  >
-                    {statuses.map(status => (
-                      <option key={status.id} value={status.id}>
-                        {status.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="mt-4 flex space-x-2">
-                <button 
-                  onClick={() => {
-                    setSelectedDepartment('all');
-                    setSelectedStatus('all');
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200"
-                >
-                  Сбросить фильтры
-                </button>
-                <button 
-                  onClick={() => setShowAdvancedFilters(false)}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors duration-200"
-                >
-                  Применить
-                </button>
-              </div>
-            </motion.div>
-          )}
         </motion.div>
 
         <motion.div
@@ -367,22 +316,22 @@ const ReportsPage: React.FC = () => {
                   Последние выдачи
                 </h2>
                 <div className="space-y-4">
-                  {recentIssuances.map((issuance, index) => (
+                  {recentHistory.map((issuance, index) => (
                     <motion.div
-                      key={index}
+                      key={issuance.id}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.4, delay: 0.6 + index * 0.1 }}
+                      transition={{ duration: 0.4, delay: 0.6 + index * 0.05 }}
                       className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
                     >
                       <div className="flex items-center">
                         {getStatusIcon(issuance.status)}
                         <div className="ml-3">
                           <p className="font-medium text-gray-900">
-                            {issuance.employee}
+                            {issuance.employeeName}
                           </p>
                           <p className="text-sm text-gray-600">
-                            {issuance.item}
+                            {issuance.sizName} • {issuance.quantity} шт.
                           </p>
                         </div>
                       </div>
@@ -399,47 +348,7 @@ const ReportsPage: React.FC = () => {
                 </div>
               </motion.div>
 
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.6, delay: 0.5 }}
-                className="bg-white rounded-xl shadow-lg p-6"
-              >
-                <h2 className="text-xl font-semibold text-gray-900 mb-6">
-                  Истекает скоро
-                </h2>
-                <div className="space-y-4">
-                  {expiringItems.map((item, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.4, delay: 0.6 + index * 0.1 }}
-                      className="p-4 bg-orange-50 rounded-lg border border-orange-200"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <h3 className="font-medium text-gray-900">
-                          {item.name}
-                        </h3>
-                        <span className="text-sm font-bold text-orange-600">
-                          {item.count} шт.
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">
-                          {item.category}
-                        </span>
-                        <div className="flex items-center">
-                          <AlertTriangle className="h-4 w-4 text-orange-500 mr-2" />
-                          <span className="text-sm text-orange-700">
-                            {item.daysLeft} дней
-                          </span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              </motion.div>
+              
             </div>
           </div>
         )}
@@ -463,6 +372,67 @@ const ReportsPage: React.FC = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              onClick={async () => {
+                try {
+                    if (selectedReport === 'issuance') {
+                    const [rawRows, catalog] = await Promise.all([
+                      apiClient.getIssuanceReport(),
+                      apiClient.getSizList()
+                    ]);
+
+                    const uniqueUserIds = Array.from(new Set((Array.isArray(rawRows) ? rawRows : []).map((r: any) => Number(r.user_id)).filter((v: any) => Number.isFinite(v))));
+                    const usersResolved = await Promise.all(uniqueUserIds.map(async (uid) => {
+                      try {
+                        const u = await apiClient.getCurrentIssuanceUser(uid);
+                        return { id: uid, username: String(u?.username || '') };
+                      } catch {
+                        return { id: uid, username: '' };
+                      }
+                    }));
+                    const userIdToName = new Map<number, string>(usersResolved.map(u => [u.id, u.username]));
+                    const sizIdToName = new Map<string | number, string>(
+                      (catalog || []).map(item => [item.id as any, String(item.name || '')])
+                    );
+
+                    const rows = (Array.isArray(rawRows) ? rawRows : []).map((r: any) => {
+                      const userName = userIdToName.get(Number(r.user_id)) || '';
+                      const sizName = sizIdToName.get(r.siz_id as any) || String(r.siz_id ?? '');
+                      const statusText = r.status ? 'Выдано' : 'Ожидает';
+                      return {
+                        ID: r.id,
+                        Пользователь: userName,
+                        СИЗ: sizName,
+                        Количество: r.quantity,
+                        Статус: statusText
+                      };
+                    });
+
+                    downloadCsvUtf16('issuance_report.csv', rows, '\t', false);
+                    } else if (selectedReport === 'employees') {
+                    	const raw = await apiClient.getUsersReport();
+                    	const list = Array.isArray(raw) ? raw : (Array.isArray((raw as any)?.data) ? (raw as any).data : []);
+                    	const rows = list.map((u: any) => ({
+                    	  ID: u.id,
+                    	  Пользователь: String(u.username || u.name || ''),
+                    	  Email: String(u.email || ''),
+                    	}));
+					downloadCsvUtf16('users_report.csv', rows, '\t', false);
+                    } else if (selectedReport === 'inventory') {
+                    	const raw = await apiClient.getCatalogReport();
+                    	const rows = (Array.isArray(raw) ? raw : []).map((item: any) => ({
+                    	  ID: item.id,
+                    	  СИЗ: String(item.name || item.siz || ''),
+                    	  Количество: Number(item.quantity ?? item.qty ?? 0),
+                    	  Статус: (item.status === true || item.status === 'good') ? 'В наличии' : 'Критично',
+                    	}));
+					downloadCsvUtf16('catalog_report.csv', rows, '\t', false);
+                    } else {
+                    	alert('Для выбранного отчета экспорт временно не настроен');
+                  }
+                } catch (e: any) {
+                  alert(e?.message || 'Не удалось сгенерировать отчет');
+                }
+              }}
               className="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200"
             >
               Сгенерировать отчет

@@ -3,16 +3,14 @@ import { motion } from 'framer-motion';
 import { 
   Search, 
   User as UserIcon, 
-  Edit, 
-  Trash2, 
-  Eye,
   Building,
   Shield,
   CheckCircle,
   AlertTriangle,
   RefreshCw
 } from 'lucide-react';
-import { apiClient, EmployeeWithUser, User } from '../utils/api';
+import { apiClient, EmployeeWithUser, User, IssuanceRecord } from '../utils/api';
+import Pagination from '../components/Pagination';
 
 const EmployeesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -21,7 +19,6 @@ const EmployeesPage: React.FC = () => {
   const [selectedPosition, setSelectedPosition] = useState('all');
   const [selectedSiz, setSelectedSiz] = useState('all');
   
-  // Состояние для работы с API
   const [employees, setEmployees] = useState<EmployeeWithUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,24 +59,23 @@ const EmployeesPage: React.FC = () => {
     { id: 'комплекс', name: 'Полный комплекс' }
   ];
 
-  // Функция для загрузки сотрудников с данными пользователей
   const loadEmployees = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      const employeesData = await apiClient.getEmployees();
+      const [employeesData, issuanceHistory]: [EmployeeWithUser[], IssuanceRecord[]] = await Promise.all([
+        apiClient.getEmployees(),
+        apiClient.getIssuanceHistory()
+      ] as unknown as [EmployeeWithUser[], IssuanceRecord[]]);
       
-      // Загружаем данные пользователей для каждого сотрудника
       const employeesWithUsers: EmployeeWithUser[] = await Promise.all(
         employeesData.map(async (employee) => {
           try {
             const userData = await apiClient.getUserById(employee.user_id);
-            // Исключаем пароль из данных пользователя для безопасности
             const { password, ...user } = userData;
             return { ...employee, user };
           } catch (userError) {
             console.error(`Ошибка загрузки пользователя ${employee.user_id}:`, userError);
-            // Если не удалось загрузить пользователя, создаем заглушку
             const fallbackUser: User = {
               id: employee.user_id,
               username: `Пользователь ${employee.user_id}`,
@@ -90,8 +86,13 @@ const EmployeesPage: React.FC = () => {
           }
         })
       );
-      
-      setEmployees(employeesWithUsers);
+
+      const issuedIds = new Set((issuanceHistory || []).map((rec) => rec.employee_id));
+      const employeesWithIssuance = employeesWithUsers.filter((emp) =>
+        issuedIds.has(emp.id) || issuedIds.has(emp.user_id)
+      );
+
+      setEmployees(employeesWithIssuance);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка загрузки сотрудников');
       console.error('Ошибка загрузки сотрудников:', err);
@@ -100,7 +101,7 @@ const EmployeesPage: React.FC = () => {
     }
   };
 
-  // Загружаем сотрудников при монтировании компонента
+
   useEffect(() => {
     loadEmployees();
   }, []);
@@ -112,7 +113,7 @@ const EmployeesPage: React.FC = () => {
     if (numbers.length === 11 && numbers.startsWith('7')) {
       return `+7 (${numbers.slice(1, 4)}) ${numbers.slice(4, 7)}-${numbers.slice(7, 9)}-${numbers.slice(9, 11)}`;
     }
-    return phone; // Возвращаем как есть, если формат не соответствует
+    return phone;
   };
 
 
@@ -159,6 +160,12 @@ const EmployeesPage: React.FC = () => {
     const matchesSiz = selectedSiz === 'all' || employee.siz === selectedSiz;
     return matchesSearch && matchesDepartment && matchesStatus && matchesPosition && matchesSiz;
   });
+
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalItems = filteredEmployees.length;
+  const paginatedEmployees = filteredEmployees.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -388,13 +395,10 @@ const EmployeesPage: React.FC = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Статус
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Действия
-                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredEmployees.map((employee, index) => (
+                {paginatedEmployees.map((employee, index) => (
                   <motion.tr
                     key={employee.id}
                     initial={{ opacity: 0, y: 20 }}
@@ -452,19 +456,6 @@ const EmployeesPage: React.FC = () => {
                         </span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex space-x-2">
-                        <button className="text-blue-600 hover:text-blue-900 transition-colors duration-200">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button className="text-green-600 hover:text-green-900 transition-colors duration-200">
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button className="text-red-600 hover:text-red-900 transition-colors duration-200">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
                   </motion.tr>
                 ))}
               </tbody>
@@ -477,25 +468,15 @@ const EmployeesPage: React.FC = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.4 }}
-          className="mt-8 flex items-center justify-between"
+          className="mt-8"
         >
-          <div className="text-sm text-gray-700">
-            Показано {filteredEmployees.length} из {employees.length} записей
-          </div>
-          <div className="flex space-x-2">
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              Предыдущая
-            </button>
-            <button className="px-3 py-2 bg-blue-600 text-white rounded-lg">
-              1
-            </button>
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              2
-            </button>
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              Следующая
-            </button>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={(p) => setCurrentPage(p)}
+            onPageSizeChange={(s) => { setPageSize(s); setCurrentPage(1); }}
+          />
         </motion.div>
       </div>
 

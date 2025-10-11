@@ -34,7 +34,6 @@ const ContactPage: React.FC = () => {
     e.preventDefault();
     setIsSubmitting(true);
     
-    // Имитация отправки формы
     setTimeout(() => {
       setIsSubmitting(false);
       setSubmitStatus('success');

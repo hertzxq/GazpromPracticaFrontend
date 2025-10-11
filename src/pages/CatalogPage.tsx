@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Plus, 
@@ -6,35 +6,35 @@ import {
   Filter, 
   Edit, 
   Trash2, 
-  Eye,
   Package,
   AlertTriangle,
   CheckCircle,
-  Clock
+  
 } from 'lucide-react';
+import Pagination from '../components/Pagination';
+import AddSizModal from '../components/AddSizModal';
+import EditSizModal from '../components/EditSizModal';
+import { apiClient, SizItem, CreateSizDto } from '../utils/api';
 
 const CatalogPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  // категория отключена
   const [selectedStatus, setSelectedStatus] = useState('all');
 
-  const categories = [
-    { id: 'all', name: 'Все категории' },
-    { id: 'helmets', name: 'Каски' },
-    { id: 'gloves', name: 'Перчатки' },
-    { id: 'glasses', name: 'Очки' },
-    { id: 'masks', name: 'Респираторы' },
-    { id: 'shoes', name: 'Обувь' }
-  ];
+  // список категорий удалён
 
   const statuses = [
     { id: 'all', name: 'Все статусы' },
-    { id: 'good', name: 'В норме' },
-    { id: 'warning', name: 'Мало осталось' },
+    { id: 'good', name: 'В наличии' },
     { id: 'critical', name: 'Нет в наличии' }
   ];
 
-  const sizItems = [
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editItem, setEditItem] = useState<SizItem | null>(null);
+  const [remoteItems, setRemoteItems] = useState<SizItem[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const sizItems: SizItem[] = [
     {
       id: 1,
       name: 'Каска защитная белая',
@@ -101,8 +101,6 @@ const CatalogPage: React.FC = () => {
     switch (status) {
       case 'good':
         return <CheckCircle className="h-5 w-5 text-green-500" />;
-      case 'warning':
-        return <Clock className="h-5 w-5 text-yellow-500" />;
       case 'critical':
         return <AlertTriangle className="h-5 w-5 text-red-500" />;
       default:
@@ -113,9 +111,7 @@ const CatalogPage: React.FC = () => {
   const getStatusText = (status: string) => {
     switch (status) {
       case 'good':
-        return 'В норме';
-      case 'warning':
-        return 'Мало осталось';
+        return 'В наличии';
       case 'critical':
         return 'Нет в наличии';
       default:
@@ -127,8 +123,6 @@ const CatalogPage: React.FC = () => {
     switch (status) {
       case 'good':
         return 'bg-green-100 text-green-800';
-      case 'warning':
-        return 'bg-yellow-100 text-yellow-800';
       case 'critical':
         return 'bg-red-100 text-red-800';
       default:
@@ -136,13 +130,35 @@ const CatalogPage: React.FC = () => {
     }
   };
 
-  const filteredItems = sizItems.filter(item => {
-    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         item.sku.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || item.category === selectedCategory;
-    const matchesStatus = selectedStatus === 'all' || item.status === selectedStatus;
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await apiClient.getSizList();
+        if (!cancelled) setRemoteItems(list);
+      } catch (e) {
+        // оставляем заглушки, но покажем ошибку
+        setLoadError(e instanceof Error ? e.message : 'Ошибка загрузки каталога');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const items: SizItem[] = remoteItems ?? sizItems;
+  const filteredItems = items.filter((item: Partial<SizItem>) => {
+    const nameStr = (item.name ?? '').toLowerCase();
+    const skuStr = (item.sku ?? '').toLowerCase();
+    const statusVal = (item.status as string) ?? 'unknown';
+    const matchesSearch = nameStr.includes(searchTerm.toLowerCase()) || skuStr.includes(searchTerm.toLowerCase());
+    const matchesStatus = selectedStatus === 'all' || statusVal === selectedStatus;
+    return matchesSearch && matchesStatus;
+  }) as SizItem[];
+
+  // Пагинация (клиентская)
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const totalItems = filteredItems.length;
+  const paginatedItems = filteredItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -165,6 +181,7 @@ const CatalogPage: React.FC = () => {
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
+              onClick={() => setIsAddOpen(true)}
               className="mt-4 sm:mt-0 bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 transition-colors duration-200 flex items-center"
             >
               <Plus className="h-5 w-5 mr-2" />
@@ -179,7 +196,7 @@ const CatalogPage: React.FC = () => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="bg-white rounded-xl shadow-lg p-6 mb-8"
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
               <input
@@ -191,20 +208,7 @@ const CatalogPage: React.FC = () => {
               />
             </div>
 
-            <div className="relative">
-              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors duration-200 appearance-none bg-white"
-              >
-                {categories.map(category => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* селектор категории убран */}
 
             <div className="relative">
               <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -225,8 +229,8 @@ const CatalogPage: React.FC = () => {
             <button 
               onClick={() => {
                 setSearchTerm('');
-                setSelectedCategory('all');
                 setSelectedStatus('all');
+                setCurrentPage(1);
               }}
               className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200"
             >
@@ -234,6 +238,12 @@ const CatalogPage: React.FC = () => {
             </button>
           </div>
         </motion.div>
+
+        {loadError && (
+          <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg">
+            {loadError}
+          </motion.div>
+        )}
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -269,7 +279,7 @@ const CatalogPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredItems.map((item, index) => (
+                {paginatedItems.map((item: SizItem, index: number) => (
                   <motion.tr
                     key={item.id}
                     initial={{ opacity: 0, y: 20 }}
@@ -286,9 +296,7 @@ const CatalogPage: React.FC = () => {
                           <div className="text-sm font-medium text-gray-900">
                             {item.name}
                           </div>
-                          <div className="text-sm text-gray-500">
-                            {categories.find(cat => cat.id === item.category)?.name}
-                          </div>
+                          {/* категория удалена */}
                         </div>
                       </div>
                     </td>
@@ -298,9 +306,6 @@ const CatalogPage: React.FC = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm text-gray-900">
                         {item.quantity} шт.
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        мин: {item.minQuantity} шт.
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -315,17 +320,27 @@ const CatalogPage: React.FC = () => {
                       {item.supplier}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {item.price.toLocaleString()} ₽
+                      {item.price !== undefined && item.price !== null ? `${Number(item.price).toLocaleString()} ₽` : '—'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-2">
-                        <button className="text-blue-600 hover:text-blue-900 transition-colors duration-200">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button className="text-green-600 hover:text-green-900 transition-colors duration-200">
+                        <button
+                          className="text-green-600 hover:text-green-900 transition-colors duration-200"
+                          onClick={() => setEditItem(item)}
+                        >
                           <Edit className="h-4 w-4" />
                         </button>
-                        <button className="text-red-600 hover:text-red-900 transition-colors duration-200">
+                        <button
+                          className="text-red-600 hover:text-red-900 transition-colors duration-200"
+                          onClick={async () => {
+                            try {
+                              await apiClient.deleteSiz(item.id ?? '');
+                              setRemoteItems((prev) => (prev || items).filter((x) => x.id !== item.id));
+                            } catch (e) {
+                              setLoadError(e instanceof Error ? e.message : 'Ошибка удаления');
+                            }
+                          }}
+                        >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -341,26 +356,67 @@ const CatalogPage: React.FC = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
-          className="mt-8 flex items-center justify-between"
+          className="mt-8"
         >
-          <div className="text-sm text-gray-700">
-            Показано {filteredItems.length} из {sizItems.length} записей
-          </div>
-          <div className="flex space-x-2">
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              Предыдущая
-            </button>
-            <button className="px-3 py-2 bg-blue-600 text-white rounded-lg">
-              1
-            </button>
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              2
-            </button>
-            <button className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
-              Следующая
-            </button>
-          </div>
+          <Pagination
+            currentPage={currentPage}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onPageChange={(p) => setCurrentPage(p)}
+            onPageSizeChange={(s) => { setPageSize(s); setCurrentPage(1); }}
+          />
         </motion.div>
+
+        <AddSizModal
+          isOpen={isAddOpen}
+          onClose={() => setIsAddOpen(false)}
+          statuses={statuses}
+          onSubmit={async (data) => {
+            try {
+              setLoadError(null);
+              const created = await apiClient.createSiz(data as CreateSizDto);
+              setRemoteItems((prev: SizItem[] | null) => {
+                const base = prev ?? sizItems;
+                return [created, ...base];
+              });
+              setIsAddOpen(false);
+            } catch (e) {
+              setLoadError(e instanceof Error ? e.message : 'Ошибка добавления СИЗ');
+            }
+          }}
+        />
+
+        <EditSizModal
+          isOpen={!!editItem}
+          onClose={() => setEditItem(null)}
+          initial={editItem ? {
+            id: editItem.id,
+            name: editItem.name,
+            sku: editItem.sku,
+            quantity: editItem.quantity,
+            status: (editItem.status as 'good' | 'critical') || 'good',
+            supplier: editItem.supplier,
+            price: editItem.price,
+          } : null}
+          onSubmit={async (data) => {
+            try {
+              if (!data.id) throw new Error('Отсутствует ID для обновления');
+              await apiClient.updateSiz(data.id, {
+                name: data.name,
+                sku: data.sku,
+                quantity: data.quantity,
+                status: data.status,
+                supplier: data.supplier,
+                price: data.price,
+              });
+              const list = await apiClient.getSizList();
+              setRemoteItems(list);
+              setEditItem(null);
+            } catch (e) {
+              setLoadError(e instanceof Error ? e.message : 'Ошибка обновления');
+            }
+          }}
+        />
       </div>
     </div>
   );

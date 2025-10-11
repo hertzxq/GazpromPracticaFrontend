@@ -45,7 +45,6 @@ const CountryPhoneInput: React.FC<CountryPhoneInputProps> = ({
     
     let phone = cleaned;
     
-    // Применяем маску в зависимости от страны
     if (country.code === 'RU' || country.code === 'KZ') {
       if (phone.startsWith('8')) phone = '7' + phone.slice(1);
       if (!phone.startsWith('7') && phone.length > 0) phone = '7' + phone;
@@ -59,7 +58,6 @@ const CountryPhoneInput: React.FC<CountryPhoneInputProps> = ({
       return `+${phone.slice(0, 1)} (${phone.slice(1, 4)}) ${phone.slice(4, 7)}-${phone.slice(7, 9)}-${phone.slice(9)}`;
     }
     
-    // Для других стран - упрощенное форматирование
     return `+${phone}`;
   };
 
@@ -73,7 +71,6 @@ const CountryPhoneInput: React.FC<CountryPhoneInputProps> = ({
   const handleCountryChange = (country: Country) => {
     setSelectedCountry(country);
     setIsOpen(false);
-    // Переформатируем номер для новой страны
     const formatted = formatPhoneNumber(phoneNumber, country);
     setPhoneNumber(formatted);
     onChange(formatted);

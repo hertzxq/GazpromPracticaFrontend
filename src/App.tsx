@@ -9,9 +9,9 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import HomePage from './pages/HomePage';
+import DashboardPage from './pages/DashboardPage';
 import CatalogPage from './pages/CatalogPage';
 import IssuancePage from './pages/IssuancePage';
-import EmployeesPage from './pages/EmployeesPage';
 import ReportsPage from './pages/ReportsPage';
 import SettingsPage from './pages/SettingsPage';
 
@@ -26,6 +26,19 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={
+            <ProtectedRoute>
+              <Header />
+              <motion.main
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5 }}
+              >
+                <DashboardPage />
+              </motion.main>
+              <Footer />
+            </ProtectedRoute>
+          } />
+          <Route path="/home" element={
             <ProtectedRoute>
               <Header />
               <motion.main
@@ -64,19 +77,7 @@ function App() {
               <Footer />
             </ProtectedRoute>
           } />
-          <Route path="/employees" element={
-            <ProtectedRoute>
-              <Header />
-              <motion.main
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.5 }}
-              >
-                <EmployeesPage />
-              </motion.main>
-              <Footer />
-            </ProtectedRoute>
-          } />
+          {/* Вкладка сотрудников удалена */}
           <Route path="/reports" element={
             <ProtectedRoute>
               <Header />
