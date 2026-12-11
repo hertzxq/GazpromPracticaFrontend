@@ -264,8 +264,6 @@ const SettingsPage: React.FC = () => {
               </div>
             )}
 
-            {/* employee tab removed */}
-
             {activeTab === 'security' && (
               <div className="bg-white rounded-xl shadow-lg p-8">
                 <h2 className="text-2xl font-semibold text-gray-900 mb-6">

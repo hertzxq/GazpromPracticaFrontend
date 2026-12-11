@@ -18,10 +18,9 @@ import { apiClient, SizItem, CreateSizDto } from '../utils/api';
 
 const CatalogPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  // категория отключена
+
   const [selectedStatus, setSelectedStatus] = useState('all');
 
-  // список категорий удалён
 
   const statuses = [
     { id: 'all', name: 'Все статусы' },
@@ -208,8 +207,6 @@ const CatalogPage: React.FC = () => {
               />
             </div>
 
-            {/* селектор категории убран */}
-
             <div className="relative">
               <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
               <select
@@ -296,7 +293,6 @@ const CatalogPage: React.FC = () => {
                           <div className="text-sm font-medium text-gray-900">
                             {item.name}
                           </div>
-                          {/* категория удалена */}
                         </div>
                       </div>
                     </td>

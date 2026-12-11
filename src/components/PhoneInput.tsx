@@ -24,7 +24,7 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
 
   // Форматирование номера телефона для России
   const formatPhoneNumber = (input: string): string => {
-    // Удаляем все нецифровые символы
+
     const cleaned = input.replace(/\D/g, '');
     
     // Если номер начинается с 8, заменяем на 7
@@ -35,7 +35,6 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
       phone = '7' + phone;
     }
 
-    // Ограничиваем длину до 11 цифр
     phone = phone.slice(0, 11);
 
     // Форматируем в зависимости от длины
@@ -53,20 +52,17 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
     return cleaned.length === 11 && cleaned.startsWith('7');
   };
 
-  // Обработка изменения значения
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
     const formatted = formatPhoneNumber(inputValue);
     
     setFormattedValue(formatted);
     onChange(formatted);
-    
-    // Проверяем валидность
+
     const valid = validatePhone(formatted);
     setIsValid(valid);
   };
 
-  // Обработка вставки из буфера обмена
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
     const pastedText = e.clipboardData.getData('text');
@@ -79,7 +75,6 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
     setIsValid(valid);
   };
 
-  // Обработка клавиш
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     // Разрешаем: Backspace, Delete, Tab, Escape, Enter, стрелки
     if ([8, 9, 27, 13, 46, 37, 38, 39, 40].includes(e.keyCode)) {

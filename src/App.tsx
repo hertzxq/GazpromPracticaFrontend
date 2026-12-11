@@ -77,7 +77,6 @@ function App() {
               <Footer />
             </ProtectedRoute>
           } />
-          {/* Вкладка сотрудников удалена */}
           <Route path="/reports" element={
             <ProtectedRoute>
               <Header />
