@@ -1,27 +1,39 @@
-# PPE Inventory Dashboard
+# СИЗ-Контроль · Веб-приложение
 
-A React and TypeScript prototype for tracking personal protective equipment. The core workflow is to add an item to the catalog, record that it was issued, then inspect the history or export a report as CSV.
+Интерфейс для учёта средств индивидуальной защиты. Сотрудник склада может найти каску по артикулу, проверить остаток, зарегистрировать выдачу и выгрузить отчёт в CSV.
 
-- **Catalog** for managing item sizes, quantities, and status.
-- **Issuance** for recording who received equipment and filtering the history.
-- **Dashboard and reports** for reviewing catalog and issuance data.
-- **Sign-in and registration** against the companion FastAPI service, with protected application routes.
+**React · TypeScript · React Router · Tailwind CSS · Framer Motion**
 
-## Run locally
+![Каталог СИЗ с поиском, фильтрами и остатками](docs/catalog.png)
 
-Start the [PPE Inventory API](https://github.com/hertzxq/GazpromPracticaBackend) at `http://127.0.0.1:8000`. Install the frontend dependencies from the lock file and start the development server.
+На скриншоте открыт каталог с демонстрационными данными. Для локального запуска понадобится [сервер СИЗ-Контроль](https://github.com/hertzxq/GazpromPracticaBackend).
+
+## Что попробовать
+
+1. В [каталоге](src/pages/CatalogPage.tsx) добавьте позицию с уникальным артикулом, укажите количество и поставщика. Найдите её по артикулу и проверьте фильтр наличия.
+2. На [странице выдачи](src/pages/IssuancePage.tsx) выберите получателя и позицию. Сохраните запись и найдите её в истории.
+3. Откройте [отчёты](src/pages/ReportsPage.tsx) и выгрузите таблицу в CSV. [Модуль экспорта](src/utils/csv.ts) отвечает за форматирование файла.
+
+<details>
+<summary>Экран входа</summary>
+
+![Форма входа в СИЗ-Контроль](docs/login.png)
+
+</details>
+
+## Запуск
+
+Установите Node.js и npm. Запустите [FastAPI](https://github.com/hertzxq/GazpromPracticaBackend#readme) на `http://127.0.0.1:8000`. В корне фронтенда выполните следующие команды.
 
 ```bash
 npm ci
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000), create an account, and sign in. The catalog and issuance screens are the shortest path through the prototype. Some secondary prototype screens use sample data or depend on API routes the companion backend does not expose.
+Откройте [localhost:3000](http://localhost:3000), зарегистрируйтесь и войдите в систему. Для сборки выполните `npm run build`.
 
-## Build and explore
+## Как устроен интерфейс
 
-```bash
-npm run build
-```
+[Маршруты](src/App.tsx) разделяют открытые страницы и рабочие разделы. [Контекст авторизации](src/hooks/useAuth.tsx) восстанавливает сеанс после перезагрузки. Адрес сервера и методы запросов собраны в [клиенте API](src/utils/api.ts).
 
-The UI uses React Router, Tailwind CSS, and Framer Motion. The [API client](src/utils/api.ts) contains the backend URL and request methods. The [CSV helper](src/utils/csv.ts) handles export formatting.
+Это прототип. Некоторые дополнительные экраны используют примеры данных или обращаются к маршрутам, которых пока нет в серверной части. Запись выдачи и обновление остатка в каталоге выполняются отдельно.
